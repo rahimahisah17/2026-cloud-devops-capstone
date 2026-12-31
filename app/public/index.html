@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cloud Cost Estimator</title>
+  <link rel="icon" href="data:,">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 48px 20px; background: #eef3f1; color: #14312a; font: 16px/1.5 system-ui, sans-serif; }
+    main { max-width: 520px; margin: 0 auto; }
+    h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.2; }
+    p { margin: 0 0 24px; }
+    form, #result { background: #fff; border: 1px solid #cddad5; border-radius: 10px; padding: 24px; }
+    label { display: block; margin-bottom: 16px; font-weight: 600; }
+    input { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; font: inherit; border: 1px solid #8ba79d; border-radius: 6px; }
+    button { width: 100%; padding: 12px; font: inherit; font-weight: 600; color: #fff; background: #0b6b50; border: 0; border-radius: 6px; cursor: pointer; }
+    button:hover { background: #084f3b; }
+    #result { margin-top: 20px; }
+    dl { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin: 0; }
+    dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+    .total { padding-top: 10px; border-top: 1px solid #cddad5; font-size: 20px; font-weight: 700; }
+    #error { margin: 16px 0 0; color: #a4231a; font-weight: 600; }
+    footer { margin-top: 20px; font-size: 14px; color: #48645b; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Cloud Cost Estimator</h1>
+    <p>Check what a workload could cost each month before you provision it.</p>
+
+    <form id="form">
+      <label>VM hours per month
+        <input name="vmHours" type="number" min="0" step="any" value="730" required>
+      </label>
+      <label>Storage (GB)
+        <input name="storageGb" type="number" min="0" step="any" value="100" required>
+      </label>
+      <label>Outbound transfer (GB)
+        <input name="transferGb" type="number" min="0" step="any" value="50" required>
+      </label>
+      <button>Estimate monthly cost</button>
+      <p id="error" role="alert" hidden></p>
+    </form>
+
+    <section id="result" aria-live="polite" hidden>
+      <dl>
+        <dt>Compute</dt><dd id="vmHours"></dd>
+        <dt>Storage</dt><dd id="storageGb"></dd>
+        <dt>Outbound transfer</dt><dd id="transferGb"></dd>
+        <dt class="total">Monthly total</dt><dd class="total" id="monthlyTotal"></dd>
+      </dl>
+    </section>
+
+    <footer>Illustrative rates in USD, not live provider prices.<br>Version: <span id="version">unknown</span></footer>
+  </main>
+
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+    byId('form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      byId('error').hidden = true;
+      const fields = new FormData(event.target);
+      const input = Object.fromEntries([...fields].map(([name, value]) => [name, Number(value)]));
+      try {
+        const response = await fetch('/api/estimate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(input),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error);
+        for (const [name, cost] of Object.entries(data.breakdown)) byId(name).textContent = usd.format(cost);
+        byId('monthlyTotal').textContent = usd.format(data.monthlyTotal);
+        byId('result').hidden = false;
+      } catch (err) {
+        byId('result').hidden = true;
+        byId('error').textContent = `Could not calculate the estimate: ${err.message}`;
+        byId('error').hidden = false;
+      }
+    });
+
+    fetch('/version')
+      .then((response) => response.text())
+      .then((version) => { byId('version').textContent = version; })
+      .catch(() => {});
+  </script>
+</body>
+</html>
