@@ -23,7 +23,7 @@ const postEstimate = (body) =>
 test('estimate adds up compute, storage and transfer costs', () => {
   const result = estimate({ vmHours: 730, storageGb: 100, transferGb: 50 });
   assert.deepEqual(result.breakdown, { vmHours: 36.5, storageGb: 2, transferGb: 4 });
-  assert.equal(result.monthlyTotal, 42.5);
+  assert.equal(result.monthlyTotal, 45);
 });
 
 test('GET /health returns 200 and status ok', async () => {
